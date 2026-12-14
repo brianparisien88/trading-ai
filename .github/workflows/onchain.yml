@@ -24,6 +24,11 @@ concurrency:
   group: onchain-sync
   cancel-in-progress: false
 
+# actions: write lets the keep-alive step re-enable this workflow.
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   onchain:
     runs-on: ubuntu-latest
@@ -54,3 +59,12 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python onchain.py
+
+      # GitHub disables schedules after 60 days without repo activity, which
+      # stops the syncs and lets Supabase pause. Re-enabling resets that clock.
+      - name: Keep the schedule alive
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/onchain.yml/enable"
